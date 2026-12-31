@@ -31,8 +31,7 @@ VB-CABLE kurulunca varsayılan mikrofonun değiştiyse Windows ses ayarlarından
 
 [Mac uygulaması](https://github.com/mertkan1/live-interpreter/releases/latest) Apple çipli ve Intel Mac'ler için var. Aşağıdaki satırlar doğru olanı seçer.
 
-1. [VB-CABLE](https://vb-audio.com/Cable/)'ın Mac sürümünü kur, Mac'i yeniden başlat. [BlackHole 2ch](https://existential.audio/blackhole/) de olur.
-2. Terminal'i aç, şu satırları yapıştır. Uygulamayı Uygulamalar klasörüne indirir ve açar.
+1. Terminal'i aç, şu satırları yapıştır. Uygulamayı Uygulamalar klasörüne indirir ve açar.
 
 ```
 curl -fL -o /tmp/li.zip https://github.com/mertkan1/live-interpreter/releases/latest/download/Live-Interpreter-mac-$(uname -m).zip
@@ -40,8 +39,10 @@ ditto -xk /tmp/li.zip /Applications
 open "/Applications/Live Interpreter.app"
 ```
 
-3. macOS mikrofon izni isteyince izin ver. Ayarlar'a Gemini anahtarını yapıştır, **Tamam**'a, sonra **Başlat**'a bas.
-4. Toplantı uygulamasında mikrofon olarak `VB-Cable`'ı seç.
+2. Ayarlar'a Gemini anahtarını yapıştır, **Tamam**'a bas.
+3. **Ses kablosunu kur**'a bas, Mac şifreni yaz. Uygulama ücretsiz [VB-CABLE](https://vb-audio.com/Cable/)'ı yapımcısının sitesinden indirip kurar. VB-CABLE ya da [BlackHole 2ch](https://existential.audio/blackhole/) zaten varsa bu düğme çıkmaz.
+4. **Başlat**'a bas, mikrofon izni ver.
+5. Toplantı uygulamasında mikrofon olarak `VB-Cable`'ı seç.
 
 **Onları çevir**'e ilk bastığında macOS "Ekran ve Sistem Sesi Kaydı" izni ister. İzin ver, uygulamayı kapatıp aç. Uygulama yalnız sesi kullanır.
 

@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import sys
+import threading
 from collections import deque
 
 import keyring
+import keyring.errors
 from PySide6.QtCore import QLocale, QObject, QRectF, QSettings, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QTextCursor
 from PySide6.QtWidgets import (
@@ -161,6 +163,7 @@ class Seam(QWidget):
 
 class Events(QObject):
     status = Signal(str, str)
+    cable = Signal(str, str)
     text = Signal(str, str)
     stopped = Signal()
     listen_status = Signal(str, str)
@@ -177,10 +180,13 @@ class Window(QWidget):
         self._status, self._listen_status = ("off", ""), ("off", "")
         virtual_mic.hide()  # it may still be visible if the last run crashed
         self.cable = virtual_mic.find_cable()
+        self._installing = False
+        self._saved_key = self._read_key()
 
         self.events = Events()
         self.events.status.connect(self._on_status)
         self.events.text.connect(self._on_text)
+        self.events.cable.connect(self._on_cable)
         self.events.stopped.connect(self._on_stopped)
         self.events.listen_status.connect(self._on_listen_status)
         self.events.listen_stopped.connect(self._on_listen_stopped)
@@ -407,11 +413,19 @@ class Window(QWidget):
             button.setProperty("live", "true" if running else "false")
             button.style().unpolish(button)
             button.style().polish(button)
+        if self._needs_cable():
+            self.go.setText(self.t("cable_install"))
+        for button in self.mode_buttons.values():
+            button.setVisible(not self._needs_cable())
+        self.go.setEnabled(not self._installing)
+        self.listen.setEnabled(not self._installing)
         self.their_language.setEnabled(self.interpreter is None)
         self.my_language.setEnabled(self.interpreter is None and self.listener is None)
         self.open_settings.setEnabled(self.interpreter is None and self.listener is None)
 
         code, detail = self._status
+        if self._needs_cable() and code in ("off", "no_cable"):
+            code = "cable_needed"
         if code == "ready":
             code = {OWN_VOICE: "ready_own", MUTED: "ready_muted"}.get(self._mode(), "ready")
             detail = self.cable.microphone if self.cable else ""
@@ -420,7 +434,7 @@ class Window(QWidget):
         self._show(self.listen_note, "ready_listen" if code == "ready" else code, detail, PROBLEM_ON_THEIRS)
 
     def _show(self, label: QLabel, code: str, detail: str, problem: str) -> None:
-        fine = code in ("off", "connecting") or code.startswith("ready")
+        fine = code in ("off", "connecting", "cable_needed", "cable_installing", "cable_installed") or code.startswith("ready")
         label.setStyleSheet("" if fine else f"color: {problem}; font-weight: 600;")
         label.setText(self.t(code).format(detail))
 
@@ -431,8 +445,14 @@ class Window(QWidget):
 
     # --- settings ---
     @staticmethod
-    def _key() -> str:
-        return keyring.get_password(SERVICE, ACCOUNT) or ""
+    def _read_key() -> str:
+        try:
+            return keyring.get_password(SERVICE, ACCOUNT) or ""
+        except keyring.errors.KeyringError:  # the user refused access to the keychain
+            return ""
+
+    def _key(self) -> str:
+        return self._saved_key
 
     def _on_top(self) -> bool:
         return str(self.settings.value("on_top", "1")) == "1"
@@ -445,6 +465,7 @@ class Window(QWidget):
         key = self.key_box.text().strip()
         if key:
             keyring.set_password(SERVICE, ACCOUNT, key)
+            self._saved_key = key
             self.key_box.clear()
             self._status = ("off", "")
         self.settings.setValue("microphone", self.mic.currentText() if self.mic.currentIndex() else "")
@@ -466,6 +487,29 @@ class Window(QWidget):
         box.fit()
         self._refresh()
 
+    # --- installing the cable (Mac only) ---
+    def _needs_cable(self) -> bool:
+        return MAC and self.cable is None
+
+    def _install_cable(self) -> None:
+        if self.listener:  # the device list cannot be refreshed while it plays
+            self.listener.stop()
+        self._installing, self._status = True, ("cable_installing", "")
+        self._refresh()
+        threading.Thread(target=lambda: self.events.cable.emit(*virtual_mic.install_cable()), daemon=True).start()
+
+    def _on_cable(self, code: str, detail: str) -> None:
+        self._installing, self._status = False, (code, detail)
+        self.cable = virtual_mic.find_cable()
+        for box, devices in ((self.mic, microphones()), (self.speaker, speakers())):  # the numbers have changed
+            chosen = box.currentText() if box.currentIndex() else ""
+            while box.count() > 1:
+                box.removeItem(1)
+            for index, name in devices:
+                box.addItem(name, index)
+            box.setCurrentIndex(max(0, box.findText(chosen)) if chosen else 0)
+        self._refresh()
+
     # --- running ---
     def _mode(self) -> str:
         return next(m for m, b in self.mode_buttons.items() if b.isChecked())
@@ -478,6 +522,9 @@ class Window(QWidget):
     def _toggle(self) -> None:
         if self.interpreter:
             self.interpreter.stop()
+            return
+        if self._needs_cable():
+            self._install_cable()
             return
         key = self._key()
         if not key:

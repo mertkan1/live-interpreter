@@ -31,8 +31,7 @@ If VB-CABLE became your default microphone when you installed it, set your own m
 
 The [Mac app](https://github.com/mertkan1/live-interpreter/releases/latest) is there for Apple silicon and Intel. The lines below pick the right one.
 
-1. Install the Mac version of [VB-CABLE](https://vb-audio.com/Cable/) and restart the Mac. [BlackHole 2ch](https://existential.audio/blackhole/) works too.
-2. Open Terminal and paste these lines. They download the app into Applications and open it.
+1. Open Terminal and paste these lines. They download the app into Applications and open it.
 
 ```
 curl -fL -o /tmp/li.zip https://github.com/mertkan1/live-interpreter/releases/latest/download/Live-Interpreter-mac-$(uname -m).zip
@@ -40,8 +39,10 @@ ditto -xk /tmp/li.zip /Applications
 open "/Applications/Live Interpreter.app"
 ```
 
-3. Allow the microphone when macOS asks. Paste your Gemini key in Settings, press **Done**, then **Start**.
-4. In your meeting app, choose `VB-Cable` as the microphone.
+2. Paste your Gemini key in Settings and press **Done**.
+3. Press **Install the audio cable** and type your Mac password. The app downloads the free [VB-CABLE](https://vb-audio.com/Cable/) from its maker and installs it. If you already have VB-CABLE or [BlackHole 2ch](https://existential.audio/blackhole/), you will not see this button.
+4. Press **Start** and allow the microphone.
+5. In your meeting app, choose `VB-Cable` as the microphone.
 
 The first time you press **Translate them**, macOS asks for "Screen & System Audio Recording". Allow it, then quit and reopen the app. The app uses only the sound.
 

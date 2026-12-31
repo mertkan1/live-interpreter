@@ -67,6 +67,14 @@ TEXT = {
         "dropped": "Bağlantı koptu, yeniden bağlanıyor.",
         "audio_error": "Ses aygıtı açılamadı: {}",
         "listen_error": "Bilgisayarın sesi dinlenemedi: {}",
+        "cable_install": "Ses kablosunu kur",
+        "cable_needed": "Toplantının seni duyması için ücretsiz VB-CABLE gerekiyor. Düğmeye bas, "
+                        "Mac şifreni bir kez yaz.",
+        "cable_installing": "VB-CABLE kuruluyor. Mac şifreni soracak, ses birkaç saniye kesilebilir.",
+        "cable_installed": "Ses kablosu kuruldu. Başlat'a bas.",
+        "cable_cancelled": "Kurulum iptal edildi. Şifreyi yazmadan kablo kurulamıyor.",
+        "cable_restart": "Kablo kuruldu ama henüz görünmüyor. Mac'i yeniden başlat.",
+        "cable_failed": "Kablo kurulamadı ({}). Elle kurmak için: vb-audio.com/Cable",
         "mic_permission": "Mikrofon izni yok. Sistem Ayarları > Gizlilik ve Güvenlik > Mikrofon.",
         "listen_permission": "Sistem Ayarları > Gizlilik ve Güvenlik > Ekran ve Sistem Sesi Kaydı'nda izin ver, "
                              "sonra uygulamayı kapatıp aç.",
@@ -111,6 +119,14 @@ TEXT = {
         "dropped": "Connection lost, reconnecting.",
         "audio_error": "Could not open the audio device: {}",
         "listen_error": "Could not listen to the computer: {}",
+        "cable_install": "Install the audio cable",
+        "cable_needed": "Your meeting needs the free VB-CABLE to hear you. Press the button and "
+                        "type your Mac password once.",
+        "cable_installing": "Installing VB-CABLE. It asks for your Mac password, and sound may stop for a few seconds.",
+        "cable_installed": "The audio cable is installed. Press Start.",
+        "cable_cancelled": "Installation cancelled. The cable cannot be installed without your password.",
+        "cable_restart": "The cable is installed but not visible yet. Restart your Mac.",
+        "cable_failed": "Could not install the cable ({}). To install it yourself: vb-audio.com/Cable",
         "mic_permission": "No microphone access. System Settings > Privacy & Security > Microphone.",
         "listen_permission": "Allow this app in System Settings > Privacy & Security > "
                              "Screen & System Audio Recording, then quit and reopen it.",

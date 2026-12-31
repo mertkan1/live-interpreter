@@ -1,5 +1,6 @@
-"""Real sound through real macOS devices; only Google is replaced. Needs VB-Cable and BlackHole 2ch.
+"""Real sound through real macOS devices; only Google is replaced. Needs BlackHole 2ch and sudo without a password.
 
+python -m tests.mac_audio_check install  the app installs VB-Cable by itself (sudo stands in for the password window)
 python -m tests.mac_audio_check speak    microphone (BlackHole) -> app -> VB-Cable
 python -m tests.mac_audio_check listen   another program's sound -> app, without the app's own sound
 """
@@ -78,7 +79,23 @@ def listen():
     assert them > 0.05 and ours < them / 50
 
 
+def defaults():
+    return [sd.query_devices(kind=k)["name"] for k in ("input", "output")]
+
+
+def install():
+    assert "VB-Cable" not in str(mac.find_cable()), "already installed, nothing to test"
+    subprocess.run(["osacompile", "-o", "/tmp/ask.scpt", "-e", mac.ASK_ADMIN], check=True)
+    before = defaults()
+    result = mac.install_cable(lambda package: subprocess.run(
+        ["sudo", "sh", "-c", 'installer -pkg "$0" -target / && killall coreaudiod', package],
+        capture_output=True, text=True))
+    print(result, mac.find_cable(), "defaults", before, "->", defaults())
+    assert result == ("cable_installed", "") and "VB-Cable" in mac.find_cable().microphone
+    assert not any("VB-Cable" in name for name in defaults())
+
+
 if __name__ == "__main__":
     print([(d["name"], d["max_input_channels"], d["max_output_channels"]) for d in sd.query_devices()])
-    {"speak": speak, "listen": listen}[sys.argv[1]]()
+    {"install": install, "speak": speak, "listen": listen}[sys.argv[1]]()
     print("OK")

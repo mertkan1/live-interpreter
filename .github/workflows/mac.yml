@@ -29,7 +29,7 @@ jobs:
         run: |
           mkdir log
           pip install -r requirements.txt pytest pyinstaller > log/pip.txt 2>&1 & pip=$!
-          brew install --cask vb-cable blackhole-2ch > log/brew.txt 2>&1 & brew=$!
+          brew install --cask blackhole-2ch > log/brew.txt 2>&1 & brew=$!
           wait $pip && wait $brew
           sudo killall coreaudiod
       - name: Repair CoreMedia on Intel
@@ -42,6 +42,7 @@ jobs:
           wait $tests && wait $build
       - name: Real sound, both directions
         run: |
+          python -m tests.mac_audio_check install > log/install.txt 2>&1
           python -m tests.mac_audio_check speak > log/speak.txt 2>&1
           python -m tests.mac_audio_check listen > log/listen.txt 2>&1
       - name: The app itself

@@ -159,5 +159,6 @@ def test_both_interface_languages_are_complete():
     assert TEXT["tr"].keys() == TEXT["en"].keys()
     assert all(len(names) == 2 for names in LANGUAGES.values())
     codes = {"no_cable", "cable_blocked", "cable_took_default", "key_rejected", "limit", "model_missing",
-             "dropped", "mic_permission", "listen_permission", "audio_error", "listen_error", "connecting", "ready"}
+             "dropped", "cable_needed", "cable_installing", "cable_installed", "cable_cancelled",
+             "cable_restart", "cable_failed", "mic_permission", "listen_permission", "audio_error", "listen_error", "connecting", "ready"}
     assert codes <= TEXT["en"].keys()

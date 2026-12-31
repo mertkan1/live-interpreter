@@ -6,8 +6,13 @@ translated voice would be heard and translated again. Needs macOS 13. macOS file
 """
 from __future__ import annotations
 
+import hashlib
+import subprocess
+import tempfile
 import threading
+import time
 from collections.abc import Callable
+from pathlib import Path
 
 import numpy as np
 import objc
@@ -18,6 +23,14 @@ from live_interpreter.cable import Cable
 # Both are one device with an input and an output side, so both sides carry the same name.
 CABLES = ("VB-Cable", "BlackHole")
 
+# VB-CABLE comes from its maker's own server. The checksum is of the file served on 2026-12-31.
+VB_CABLE = "https://download.vb-audio.com/Download_MAC/VBCable_MACDriver_Pack108.zip"
+VB_CABLE_SHA256 = "e46b41c6876995403cb1da37d7c0d566f59edd83aa9fcbcdc3a205eb0b6e05c7"
+# macOS shows its own password window; the password never passes through this app.
+ASK_ADMIN = """on run argv
+    do shell script "/usr/sbin/installer -pkg " & quoted form of (item 1 of argv) & " -target / && /usr/bin/killall coreaudiod" with administrator privileges
+end run"""
+
 
 def is_cable(name: str) -> bool:
     return any(k.lower() in name.lower() for k in CABLES)
@@ -27,6 +40,42 @@ def find_cable() -> Cable | None:
     found = [Cable(i, d["name"]) for i, d in enumerate(sd.query_devices())
              if d["max_output_channels"] > 0 and is_cable(d["name"])]
     return min(found, key=lambda c: "vb-cable" not in c.microphone.lower(), default=None)
+
+
+def refresh_devices() -> None:
+    """PortAudio lists devices once, at start. Only call this while no stream is open."""
+    sd._terminate()
+    sd._initialize()
+
+
+def _as_admin(package: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["/usr/bin/osascript", "-e", ASK_ADMIN, package], capture_output=True, text=True)
+
+
+def install_cable(as_admin=_as_admin) -> tuple[str, str]:
+    """Download and install VB-CABLE. Returns (status code, detail)."""
+    refresh_devices()
+    if find_cable():  # installed by hand while the app was open
+        return "cable_installed", ""
+    try:
+        with tempfile.TemporaryDirectory() as folder:  # readable by this user only
+            archive, unpacked = Path(folder, "cable.zip"), Path(folder, "cable")
+            subprocess.run(["/usr/bin/curl", "-fsSL", "--max-time", "120", "-o", archive, VB_CABLE], check=True)
+            if hashlib.sha256(archive.read_bytes()).hexdigest() != VB_CABLE_SHA256:
+                return "cable_failed", "checksum"
+            subprocess.run(["/usr/bin/ditto", "-xk", archive, unpacked], check=True)
+            package = next(p for p in unpacked.rglob("*.pkg") if not p.name.startswith("."))
+            result = as_admin(str(package))
+    except (OSError, subprocess.CalledProcessError, StopIteration) as exc:
+        return "cable_failed", type(exc).__name__
+    if result.returncode:
+        return ("cable_cancelled", "") if "-128" in result.stderr else ("cable_failed", result.stderr.strip()[-120:])
+    for _ in range(15):  # the sound service needs a moment to come back
+        time.sleep(1)
+        refresh_devices()
+        if find_cable():
+            return "cable_installed", ""
+    return "cable_restart", ""
 
 
 def show() -> str | None:
