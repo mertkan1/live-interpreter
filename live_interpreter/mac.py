@@ -52,6 +52,20 @@ def _as_admin(package: str) -> subprocess.CompletedProcess:
     return subprocess.run(["/usr/bin/osascript", "-e", ASK_ADMIN, package], capture_output=True, text=True)
 
 
+def _package_from(image: Path, folder: Path) -> Path:
+    """Copy the installer package out of a disk image."""
+    mounted = folder / "mounted"
+    mounted.mkdir()
+    subprocess.run(["/usr/bin/hdiutil", "attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mounted, image],
+                   check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+    try:
+        found = next(p for p in sorted(mounted.rglob("*.pkg")) if not p.name.startswith("."))
+        subprocess.run(["/usr/bin/ditto", found, folder / "cable.pkg"], check=True)
+    finally:
+        subprocess.run(["/usr/bin/hdiutil", "detach", "-force", mounted], stdout=subprocess.DEVNULL)
+    return folder / "cable.pkg"
+
+
 def install_cable(as_admin=_as_admin) -> tuple[str, str]:
     """Download and install VB-CABLE. Returns (status code, detail)."""
     refresh_devices()
@@ -64,9 +78,9 @@ def install_cable(as_admin=_as_admin) -> tuple[str, str]:
             if hashlib.sha256(archive.read_bytes()).hexdigest() != VB_CABLE_SHA256:
                 return "cable_failed", "checksum"
             subprocess.run(["/usr/bin/ditto", "-xk", archive, unpacked], check=True)
-            package = next(p for p in unpacked.rglob("*.pkg") if not p.name.startswith("."))
+            package = _package_from(max(unpacked.rglob("*.dmg")), Path(folder))  # two versions inside, take the newer
             result = as_admin(str(package))
-    except (OSError, subprocess.CalledProcessError, StopIteration) as exc:
+    except (OSError, ValueError, subprocess.CalledProcessError, StopIteration) as exc:
         return "cable_failed", type(exc).__name__
     if result.returncode:
         return ("cable_cancelled", "") if "-128" in result.stderr else ("cable_failed", result.stderr.strip()[-120:])
