@@ -29,6 +29,8 @@ If VB-CABLE became your default microphone when you installed it, set your own m
 
 ## Start on a Mac
 
+The [Mac app](https://github.com/mertkan1/live-interpreter/releases/latest) is there for Apple silicon and Intel. The lines below pick the right one.
+
 1. Install the Mac version of [VB-CABLE](https://vb-audio.com/Cable/) and restart the Mac. [BlackHole 2ch](https://existential.audio/blackhole/) works too.
 2. Open Terminal and paste these lines. They download the app into Applications and open it.
 
@@ -66,7 +68,11 @@ At the end of December 2026 the free tier of this model allowed 20,000 input tok
 
 ## Tested so far
 
-Both directions were tested with recorded speech through the real model and the ASUS virtual microphone. VB-CABLE support is written but has not been tried on a real machine yet. An hour-long meeting has not been tried either. If something breaks, open an issue.
+Both directions were tested with recorded speech through the real model and the ASUS virtual microphone. On Windows, VB-CABLE support is written but has not been tried on a real machine yet.
+
+On the Mac, every release is tested with real sound through VB-CABLE, on Apple silicon and on Intel, with a stand-in for Google. It has not been tried in a real meeting with a real key yet.
+
+An hour-long meeting has not been tried either. If something breaks, open an issue.
 
 ## Development
 

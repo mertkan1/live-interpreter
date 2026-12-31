@@ -29,6 +29,8 @@ VB-CABLE kurulunca varsayılan mikrofonun değiştiyse Windows ses ayarlarından
 
 ## Mac'te başlangıç
 
+[Mac uygulaması](https://github.com/mertkan1/live-interpreter/releases/latest) Apple çipli ve Intel Mac'ler için var. Aşağıdaki satırlar doğru olanı seçer.
+
 1. [VB-CABLE](https://vb-audio.com/Cable/)'ın Mac sürümünü kur, Mac'i yeniden başlat. [BlackHole 2ch](https://existential.audio/blackhole/) de olur.
 2. Terminal'i aç, şu satırları yapıştır. Uygulamayı Uygulamalar klasörüne indirir ve açar.
 
@@ -66,6 +68,10 @@ Aralık 2026 sonunda bu modelin ücretsiz katmanı dakikada 20.000 giriş token'
 
 ## Şimdiye kadar denenenler
 
-İki yön de kayıtlı konuşmayla, gerçek model ve ASUS sanal mikrofonu üzerinden denendi. VB-CABLE desteği yazıldı ama gerçek bir bilgisayarda henüz denenmedi. Bir saatlik toplantı da denenmedi. Bir şey bozulursa issue aç.
+İki yön de kayıtlı konuşmayla, gerçek model ve ASUS sanal mikrofonu üzerinden denendi. Windows'ta VB-CABLE desteği yazıldı ama gerçek bir bilgisayarda henüz denenmedi.
+
+Mac'te her sürüm, Apple çipli ve Intel makinelerde VB-CABLE üzerinden gerçek sesle denenir; bu denemede Google'ın yerine bir taklidi durur. Gerçek anahtarla gerçek bir toplantıda henüz denenmedi.
+
+Bir saatlik toplantı da denenmedi. Bir şey bozulursa issue aç.
 
 MIT lisansı. Google, Microsoft, Zoom, ASUS ve VB-Audio ile bağlantısı yoktur.
