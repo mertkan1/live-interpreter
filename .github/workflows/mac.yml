@@ -29,9 +29,8 @@ jobs:
         run: |
           mkdir log
           pip install -r requirements.txt pytest pyinstaller > log/pip.txt 2>&1 & pip=$!
-          brew install --cask blackhole-2ch > log/brew.txt 2>&1 & brew=$!
+          brew fetch --cask blackhole-2ch > log/fetch.txt 2>&1 & brew=$!
           wait $pip && wait $brew
-          sudo killall coreaudiod
       - name: Repair CoreMedia on Intel
         if: matrix.arch == 'x86_64'
         run: bash packaging/fix_intel_coremedia.sh > log/fix.txt 2>&1
@@ -40,9 +39,12 @@ jobs:
           python -m pytest -q > log/pytest.txt 2>&1 & tests=$!
           APP_VERSION=${GITHUB_REF_NAME#v} pyinstaller --noconfirm packaging/mac.spec > log/build.txt 2>&1 & build=$!
           wait $tests && wait $build
+      - name: The app installs the cable on a Mac that has none
+        run: python -m tests.mac_audio_check install > log/install.txt 2>&1
       - name: Real sound, both directions
         run: |
-          python -m tests.mac_audio_check install > log/install.txt 2>&1
+          brew install --cask blackhole-2ch > log/brew.txt 2>&1  # plays the part of the microphone
+          sudo killall coreaudiod; sleep 4
           python -m tests.mac_audio_check speak > log/speak.txt 2>&1
           python -m tests.mac_audio_check listen > log/listen.txt 2>&1
       - name: The app itself

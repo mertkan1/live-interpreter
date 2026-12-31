@@ -1,4 +1,5 @@
-"""Real sound through real macOS devices; only Google is replaced. Needs BlackHole 2ch and sudo without a password.
+"""Real sound through real macOS devices; only Google is replaced. Needs sudo without a password,
+and BlackHole 2ch for the last two.
 
 python -m tests.mac_audio_check install  the app installs VB-Cable by itself (sudo stands in for the password window)
 python -m tests.mac_audio_check speak    microphone (BlackHole) -> app -> VB-Cable
@@ -84,7 +85,7 @@ def defaults():
 
 
 def install():
-    assert "VB-Cable" not in str(mac.find_cable()), "already installed, nothing to test"
+    assert mac.find_cable() is None, "a cable is already installed, nothing to test"
     subprocess.run(["osacompile", "-o", "/tmp/ask.scpt", "-e", mac.ASK_ADMIN], check=True)
     before = defaults()
     result = mac.install_cable(lambda package: subprocess.run(
