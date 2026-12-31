@@ -12,12 +12,11 @@ Uygulama mikrofonunu dinler, sen konuşurken çevirir ve çeviriyi sanal bir mik
 
 ## Gerekenler
 
-- Windows 11 ya da Windows 10 (derleme 20348 ve sonrası)
-- Python 3.11 veya üstü
+- Windows 11 ya da Windows 10 (derleme 20348 ve sonrası) ve Python 3.11 veya üstü. Ya da macOS 13 ve sonrası bir Mac; orada Python gerekmez
 - Gemini API anahtarı. Ücretsiz katman yeter: [aistudio.google.com/api-keys](https://aistudio.google.com/api-keys)
 - Sanal ses kablosu. [VB-CABLE](https://vb-audio.com/Cable/) ücretsizdir. ASUS anakartınla "Sonic Studio Virtual Mixer" geldiyse uygulama onu kullanır, bir şey kurman gerekmez.
 
-## Başlangıç
+## Windows'ta başlangıç
 
 1. Bu depoyu indir, `start.bat` dosyasına çift tıkla. İlk açılışta gerekenleri kurar.
 2. Ayarlar'a Gemini anahtarını yapıştır, **Tamam**'a bas.
@@ -27,6 +26,24 @@ Uygulama mikrofonunu dinler, sen konuşurken çevirir ve çeviriyi sanal bir mik
 Kulaklık kullan. Hoparlörde mikrofonun karşı tarafı da duyar.
 
 VB-CABLE kurulunca varsayılan mikrofonun değiştiyse Windows ses ayarlarından kendi mikrofonunu yeniden varsayılan yap.
+
+## Mac'te başlangıç
+
+1. [VB-CABLE](https://vb-audio.com/Cable/)'ın Mac sürümünü kur, Mac'i yeniden başlat. [BlackHole 2ch](https://existential.audio/blackhole/) de olur.
+2. Terminal'i aç, şu satırları yapıştır. Uygulamayı Uygulamalar klasörüne indirir ve açar.
+
+```
+curl -fL -o /tmp/li.zip https://github.com/mertkan1/live-interpreter/releases/latest/download/Live-Interpreter-mac-$(uname -m).zip
+ditto -xk /tmp/li.zip /Applications
+open "/Applications/Live Interpreter.app"
+```
+
+3. macOS mikrofon izni isteyince izin ver. Ayarlar'a Gemini anahtarını yapıştır, **Tamam**'a, sonra **Başlat**'a bas.
+4. Toplantı uygulamasında mikrofon olarak `VB-Cable`'ı seç.
+
+**Onları çevir**'e ilk bastığında macOS "Ekran ve Sistem Sesi Kaydı" izni ister. İzin ver, uygulamayı kapatıp aç. Uygulama yalnız sesi kullanır.
+
+Uygulama ücretli Apple sertifikasıyla imzalı değil. Zip'i tarayıcıdan indirirsen macOS ilk açılışı engeller; Sistem Ayarları > Gizlilik ve Güvenlik > **Yine de Aç** ile izin ver.
 
 ## Görüşme sırasında
 
@@ -45,7 +62,7 @@ Aralık 2026 sonunda bu modelin ücretsiz katmanı dakikada 20.000 giriş token'
 ## Gizlilik
 
 - Sesin Google'a gider. Karşı tarafın çevirisi açıkken onların sesi ve bilgisayarının çaldığı diğer sesler de gider. Ücretsiz katmanda Google bu veriyi ürünlerini geliştirmek için kullanabilir; gizli görüşmelerde kullanma. Konuştuğun kişilere haber ver.
-- Anahtar Windows Kimlik Bilgileri Yöneticisi'nde durur. Uygulama ses ya da konuşma dökümü kaydetmez.
+- Anahtar Windows Kimlik Bilgileri Yöneticisi'nde, Mac'te Anahtar Zinciri'nde durur. Uygulama ses ya da konuşma dökümü kaydetmez.
 
 ## Şimdiye kadar denenenler
 

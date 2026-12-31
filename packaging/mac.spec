@@ -1,7 +1,7 @@
 # pyinstaller packaging/mac.spec
 import os
 
-a = Analysis(["app.py"], pathex=[".."], hiddenimports=["keyring.backends.macOS"])
+a = Analysis(["app.py"], pathex=[os.path.dirname(SPECPATH)], hiddenimports=["keyring.backends.macOS"])
 exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="Live Interpreter", console=False)
 app = BUNDLE(
     COLLECT(exe, a.binaries, a.datas, name="Live Interpreter"),

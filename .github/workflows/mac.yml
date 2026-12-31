@@ -22,20 +22,22 @@ jobs:
         run: |
           mkdir out
           set +e
-          (pip install -r requirements.txt pytest pyinstaller > out/pip.txt 2>&1; tail -3 out/pip.txt) &
-          (brew install --cask vb-cable blackhole-2ch > out/brew.txt 2>&1; tail -5 out/brew.txt) &
+          pip install -r requirements.txt pytest pyinstaller > out/pip.txt 2>&1 &
+          brew install --cask vb-cable blackhole-2ch > out/brew.txt 2>&1 &
           wait
-          sudo killall coreaudiod; sleep 4
-          python -m pytest -q > out/pytest.txt 2>&1
+          bash packaging/fix_intel_swift.sh > out/fix.txt 2>&1
+          sudo killall coreaudiod
+          python -m pytest -q > out/pytest.txt 2>&1 &
+          pyinstaller --noconfirm packaging/mac.spec > out/build.txt 2>&1 &
+          wait
           python -m tests.mac_audio_check speak > out/speak.txt 2>&1
           python -m tests.mac_audio_check listen > out/listen.txt 2>&1
-          pyinstaller --noconfirm packaging/mac.spec > out/build.txt 2>&1
-          open "dist/Live Interpreter.app"; sleep 12
+          "dist/Live Interpreter.app/Contents/MacOS/Live Interpreter" > out/app.txt 2>&1 &
+          sleep 12
           screencapture -x out/screen.png
           pgrep -fl "Live Interpreter" > out/running.txt
-          codesign -dv "dist/Live Interpreter.app" > out/sign.txt 2>&1
+          codesign --verify --deep --strict -v "dist/Live Interpreter.app" > out/sign.txt 2>&1
           ditto -ck --keepParent "dist/Live Interpreter.app" app.zip; ls -l app.zip >> out/sign.txt
-          tail -n 40 out/*.txt
       - name: results
         run: |
           cd out && git init -q -b r && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm r

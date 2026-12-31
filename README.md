@@ -12,12 +12,11 @@ Translation is done by Google's `gemini-4-live-translate` model with your own AP
 
 ## What you need
 
-- Windows 11, or Windows 10 build 20348 and later
-- Python 3.11 or newer
+- Windows 11, or Windows 10 build 20348 and later, with Python 3.11 or newer. Or a Mac with macOS 13 or later; there you need no Python
 - A Gemini API key. The free tier is enough: [aistudio.google.com/api-keys](https://aistudio.google.com/api-keys)
 - A virtual audio cable. [VB-CABLE](https://vb-audio.com/Cable/) is free. If your ASUS board came with "Sonic Studio Virtual Mixer", the app uses that and you install nothing.
 
-## Start
+## Start on Windows
 
 1. Download this repository and double-click `start.bat`. The first run installs what it needs.
 2. Paste your Gemini key in Settings and press **Done**.
@@ -27,6 +26,24 @@ Translation is done by Google's `gemini-4-live-translate` model with your own AP
 Use headphones. With speakers, your microphone also picks up the other side.
 
 If VB-CABLE became your default microphone when you installed it, set your own microphone back as the default in Windows sound settings.
+
+## Start on a Mac
+
+1. Install the Mac version of [VB-CABLE](https://vb-audio.com/Cable/) and restart the Mac. [BlackHole 2ch](https://existential.audio/blackhole/) works too.
+2. Open Terminal and paste these lines. They download the app into Applications and open it.
+
+```
+curl -fL -o /tmp/li.zip https://github.com/mertkan1/live-interpreter/releases/latest/download/Live-Interpreter-mac-$(uname -m).zip
+ditto -xk /tmp/li.zip /Applications
+open "/Applications/Live Interpreter.app"
+```
+
+3. Allow the microphone when macOS asks. Paste your Gemini key in Settings, press **Done**, then **Start**.
+4. In your meeting app, choose `VB-Cable` as the microphone.
+
+The first time you press **Translate them**, macOS asks for "Screen & System Audio Recording". Allow it, then quit and reopen the app. The app uses only the sound.
+
+The app is not signed with a paid Apple certificate. If you download the zip in a browser instead, macOS blocks the first launch; allow it under System Settings > Privacy & Security > **Open Anyway**.
 
 ## During the call
 
@@ -45,7 +62,7 @@ At the end of December 2026 the free tier of this model allowed 20,000 input tok
 ## Privacy
 
 - Your audio goes to Google. While translation of the other side is on, theirs does too, along with any other sound your computer plays. On the free tier Google may use that data to improve its products, so do not use it for confidential calls. Tell the people you are talking to.
-- The key is stored in Windows Credential Manager. The app saves no audio and no transcripts.
+- The key is stored in Windows Credential Manager, or in the keychain on a Mac. The app saves no audio and no transcripts.
 
 ## Tested so far
 
