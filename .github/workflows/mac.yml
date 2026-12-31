@@ -1,7 +1,8 @@
-name: mac
+# A version tag builds the Mac app, tests it with real sound, and publishes it.
+name: Mac release
 on:
   push:
-    branches: [mac]
+    tags: ["v*"]
 permissions:
   contents: write
 jobs:
@@ -14,31 +15,50 @@ jobs:
           - {os: macos-15-intel, arch: x86_64}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APP: dist/Live Interpreter.app
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.13", cache: pip}
-      - name: all
+      - name: Install
         run: |
-          mkdir out
-          set +e
-          pip install -r requirements.txt pytest pyinstaller > out/pip.txt 2>&1 &
-          brew install --cask vb-cable blackhole-2ch > out/brew.txt 2>&1 &
-          wait
-          bash packaging/fix_intel_swift.sh > out/fix.txt 2>&1
+          mkdir log
+          pip install -r requirements.txt pytest pyinstaller > log/pip.txt 2>&1 & pip=$!
+          brew install --cask vb-cable blackhole-2ch > log/brew.txt 2>&1 & brew=$!
+          wait $pip && wait $brew
           sudo killall coreaudiod
-          python -m pytest -q > out/pytest.txt 2>&1 &
-          pyinstaller --noconfirm packaging/mac.spec > out/build.txt 2>&1 &
-          wait
-          python -m tests.mac_audio_check speak > out/speak.txt 2>&1
-          python -m tests.mac_audio_check listen > out/listen.txt 2>&1
-          "dist/Live Interpreter.app/Contents/MacOS/Live Interpreter" > out/app.txt 2>&1 &
-          sleep 12
-          screencapture -x out/screen.png
-          pgrep -fl "Live Interpreter" > out/running.txt
-          codesign --verify --deep --strict -v "dist/Live Interpreter.app" > out/sign.txt 2>&1
-          ditto -ck --keepParent "dist/Live Interpreter.app" app.zip; ls -l app.zip >> out/sign.txt
-      - name: results
+      - name: Repair CoreMedia on Intel
+        if: matrix.arch == 'x86_64'
+        run: bash packaging/fix_intel_coremedia.sh > log/fix.txt 2>&1
+      - name: Test and build
         run: |
-          cd out && git init -q -b r && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm r
-          git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" r:ci-${{ github.run_number }}-${{ matrix.arch }}
+          python -m pytest -q > log/pytest.txt 2>&1 & tests=$!
+          APP_VERSION=${GITHUB_REF_NAME#v} pyinstaller --noconfirm packaging/mac.spec > log/build.txt 2>&1 & build=$!
+          wait $tests && wait $build
+      - name: Real sound, both directions
+        run: |
+          python -m tests.mac_audio_check speak > log/speak.txt 2>&1
+          python -m tests.mac_audio_check listen > log/listen.txt 2>&1
+      - name: The app itself
+        run: |
+          "$APP/Contents/MacOS/Live Interpreter" --check > log/check.txt 2>&1
+          codesign --verify --deep --strict "$APP"
+          open "$APP"; sleep 8; pgrep -f "MacOS/Live Interpreter"
+      - name: Publish
+        run: |
+          zip="Live-Interpreter-mac-${{ matrix.arch }}.zip"
+          ditto -ck --keepParent "$APP" "$zip"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Live Interpreter $GITHUB_REF_NAME" \
+            --notes "Mac app. Installation steps are in the README. Windows: download the source and run start.bat." || true
+          gh release upload "$GITHUB_REF_NAME" "$zip" --clobber
+      - name: Say what went wrong
+        if: failure()
+        run: |
+          for f in log/*.txt; do
+            echo "::error title=$f::$(tail -c 1500 "$f" | tr '\r' ' ' | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+          done
