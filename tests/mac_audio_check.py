@@ -93,7 +93,7 @@ def install():
         capture_output=True, text=True))
     print(result, mac.find_cable(), "defaults", before, "->", defaults())
     assert result == ("cable_installed", "") and "VB-Cable" in mac.find_cable().microphone
-    assert not any("VB-Cable" in name for name in defaults())
+    assert defaults() == before
 
 
 if __name__ == "__main__":

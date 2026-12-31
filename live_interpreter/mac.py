@@ -6,6 +6,7 @@ translated voice would be heard and translated again. Needs macOS 13. macOS file
 """
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import subprocess
 import tempfile
@@ -52,6 +53,39 @@ def _as_admin(package: str) -> subprocess.CompletedProcess:
     return subprocess.run(["/usr/bin/osascript", "-e", ASK_ADMIN, package], capture_output=True, text=True)
 
 
+class _Property(ctypes.Structure):
+    _fields_ = [("selector", ctypes.c_uint32), ("scope", ctypes.c_uint32), ("element", ctypes.c_uint32)]
+
+
+class DefaultDevices:
+    """Remembers the system's microphone and speaker, because macOS may switch both to a new cable."""
+
+    def __init__(self) -> None:
+        self._audio = ctypes.CDLL("/System/Library/Frameworks/CoreAudio.framework/CoreAudio")
+        # Device numbers change when the sound service restarts; the unique ID does not.
+        self._before = {kind: self._get(self._get(1, kind), "uid ", ctypes.c_void_p) for kind in ("dIn ", "dOut", "sOut")}
+
+    @staticmethod
+    def _property(name: str):
+        return ctypes.byref(_Property(int.from_bytes(name.encode(), "big"), int.from_bytes(b"glob", "big"), 0))
+
+    def _get(self, thing: int, name: str, kind=ctypes.c_uint32, about=None):
+        value, size = kind(), ctypes.c_uint32(ctypes.sizeof(kind))
+        about_size = ctypes.sizeof(about) if about is not None else 0
+        self._audio.AudioObjectGetPropertyData(
+            ctypes.c_uint32(thing), self._property(name), ctypes.c_uint32(about_size),
+            ctypes.byref(about) if about is not None else None, ctypes.byref(size), ctypes.byref(value))
+        return value.value or 0
+
+    def restore(self) -> None:
+        for kind, uid in self._before.items():
+            old = self._get(1, "uidd", about=ctypes.c_void_p(uid)) if uid else 0
+            if old and self._get(1, kind) != old:
+                self._audio.AudioObjectSetPropertyData(
+                    ctypes.c_uint32(1), self._property(kind), ctypes.c_uint32(0), None, ctypes.c_uint32(4),
+                    ctypes.byref(ctypes.c_uint32(old)))
+
+
 def _package_from(image: Path, folder: Path) -> Path:
     """Copy the installer package out of a disk image."""
     mounted = folder / "mounted"
@@ -79,6 +113,7 @@ def install_cable(as_admin=_as_admin) -> tuple[str, str]:
                 return "cable_failed", "checksum"
             subprocess.run(["/usr/bin/ditto", "-xk", archive, unpacked], check=True)
             package = _package_from(max(unpacked.rglob("*.dmg")), Path(folder))  # two versions inside, take the newer
+            defaults = DefaultDevices()
             result = as_admin(str(package))
     except (OSError, ValueError, subprocess.CalledProcessError, StopIteration) as exc:
         return "cable_failed", type(exc).__name__
@@ -88,6 +123,10 @@ def install_cable(as_admin=_as_admin) -> tuple[str, str]:
         time.sleep(1)
         refresh_devices()
         if find_cable():
+            for _ in range(3):  # the switch can come a moment after the cable
+                defaults.restore()
+                time.sleep(1)
+            refresh_devices()
             return "cable_installed", ""
     return "cable_restart", ""
 
