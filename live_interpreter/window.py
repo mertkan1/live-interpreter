@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-import ctypes
 import sys
 from collections import deque
 
 import keyring
-from PySide6.QtCore import QObject, QRectF, QSettings, Qt, QTimer, Signal
+from PySide6.QtCore import QLocale, QObject, QRectF, QSettings, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
@@ -24,9 +23,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from live_interpreter import virtual_mic
 from live_interpreter.engine import (
     LIMIT_PAGE,
+    MAC,
     MUTED,
     OWN_VOICE,
     TRANSLATE,
@@ -35,25 +34,28 @@ from live_interpreter.engine import (
     Listener,
     microphones,
     speakers,
+    virtual_mic,
 )
 from live_interpreter.i18n import LANGUAGES, TEXT, language_name
 
-SERVICE, ACCOUNT = "Canli Ceviri", "gemini"  # Windows Credential Manager entry
+SERVICE, ACCOUNT = "Canli Ceviri", "gemini"  # entry in Windows Credential Manager or the Mac keychain
 
 # One colour field per voice: yours above, theirs below. They meet at the seam.
 MINE, MINE_INK, MINE_SOFT = "#123F42", "#EAF6F2", "#8FC4BB"
 THEIRS, THEIRS_INK, THEIRS_SOFT = "#F5C99B", "#3A1F12", "#7A4626"
 LIVE = "#FF6B5E"
 PROBLEM_ON_MINE, PROBLEM_ON_THEIRS = "#FFB3A8", "#A3170F"
+BODY_FONT = "'Helvetica Neue'" if MAC else "'Segoe UI Variable Text', 'Segoe UI'"
+HEADLINE_FONT = "'DIN Alternate'" if MAC else "'Bahnschrift'"
 
 STYLE = f"""
-* {{ font-family: 'Segoe UI Variable Text', 'Segoe UI'; font-size: 14px; }}
+* {{ font-family: {BODY_FONT}; font-size: 14px; }}
 #mine, #settings {{ background: {MINE}; }}
 #theirs {{ background: {THEIRS}; }}
 #mine QLabel, #settings QLabel, #settings QCheckBox {{ color: {MINE_INK}; }}
 #theirs QLabel, #theirs QCheckBox {{ color: {THEIRS_INK}; }}
 #mine QLabel#headline, #theirs QLabel#headline, QComboBox#headline {{
-    font-family: 'Bahnschrift'; font-size: 27px; font-weight: 600; }}
+    font-family: {HEADLINE_FONT}; font-size: 27px; font-weight: 600; }}
 QComboBox#headline {{ background: transparent; border: none; padding: 0; }}
 QComboBox::drop-down {{ width: 0; border: none; }}
 QComboBox QAbstractItemView {{ font-size: 15px; background: {MINE_INK}; color: {MINE}; border: none;
@@ -98,10 +100,9 @@ QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::su
 """
 
 
-def _windows_language() -> str:
-    """Display language of Windows. The region setting is a different thing and may be English."""
-    turkish = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF == 0x1F
-    return "tr" if turkish else "en"
+def _system_language() -> str:
+    """Display language of the system. The region setting is a different thing and may be English."""
+    return "tr" if (QLocale.system().uiLanguages() or [""])[0].startswith("tr") else "en"
 
 
 class Headline(QComboBox):
@@ -170,7 +171,7 @@ class Window(QWidget):
     def __init__(self, settings: QSettings | None = None) -> None:
         super().__init__()
         self.settings = settings or QSettings("canli-ceviri", "live-interpreter")
-        self.ui = str(self.settings.value("ui", _windows_language()))
+        self.ui = str(self.settings.value("ui", _system_language()))
         self.interpreter: Interpreter | None = None
         self.listener: Listener | None = None
         self._status, self._listen_status = ("off", ""), ("off", "")
@@ -313,7 +314,7 @@ class Window(QWidget):
         frame, layout = self._field("settings")
         layout.setContentsMargins(26, 20, 26, 26)
         self.settings_title = self._label("headline")
-        self.settings_title.setStyleSheet("font-family: Bahnschrift; font-size: 27px; font-weight: 600;")
+        self.settings_title.setStyleSheet(f"font-family: {HEADLINE_FONT}; font-size: 27px; font-weight: 600;")
         layout.addWidget(self.settings_title)
         layout.addSpacing(12)
         self.key_label, self.key_get = self._label(), self._label()
@@ -559,7 +560,8 @@ class Window(QWidget):
 
 def main() -> int:
     app = QApplication(sys.argv)
-    app.setFont(QFont("Segoe UI", 10))
+    if not MAC:
+        app.setFont(QFont("Segoe UI", 10))
     window = Window()
     window.show()
     return app.exec()

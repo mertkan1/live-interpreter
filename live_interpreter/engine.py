@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import sys
 import threading
 import time
 from collections import deque
@@ -14,8 +15,13 @@ from collections.abc import Callable
 import numpy as np
 import sounddevice as sd
 
-from live_interpreter import virtual_mic
-from live_interpreter.system_audio import SystemAudio
+MAC = sys.platform == "darwin"
+if MAC:
+    from live_interpreter import mac as virtual_mic
+    from live_interpreter.mac import SystemAudio
+else:
+    from live_interpreter import virtual_mic
+    from live_interpreter.system_audio import SystemAudio
 
 MODEL = "gemini-4-live-translate"
 IN_RATE = 16000
@@ -101,14 +107,18 @@ class Upsampler:
         return np.interp(x, np.arange(len(padded)), padded).astype(np.float32)
 
 
+# Windows lists every device once per audio system. DirectSound accepts any rate, as Core Audio does.
+AUDIO_SYSTEM = "Core Audio" if MAC else "Windows DirectSound"
+
+
 def _devices(kind: str) -> list[tuple[int, str]]:
-    """DirectSound only: every device is listed once per audio system, and this one accepts any rate."""
-    return [
+    found = [
         (i, d["name"]) for i, d in enumerate(sd.query_devices())
         if d[f"max_{kind}_channels"] > 0
-        and sd.query_hostapis(d["hostapi"])["name"] == "Windows DirectSound"
+        and sd.query_hostapis(d["hostapi"])["name"] == AUDIO_SYSTEM
         and not virtual_mic.is_cable(d["name"])
-    ][1:]  # the first entry is the "primary" alias of the system default
+    ]
+    return found if MAC else found[1:]  # DirectSound starts with an alias of the system default
 
 
 def microphones() -> list[tuple[int, str]]:
@@ -120,10 +130,12 @@ def speakers() -> list[tuple[int, str]]:
 
 
 def _default(kind: str) -> int | None:
-    """The system default through DirectSound, which resamples for us."""
+    """The system default, unless that is the cable itself: we would then hear our own output."""
     for api in sd.query_hostapis():
-        if api["name"] == "Windows DirectSound":
+        if api["name"] == AUDIO_SYSTEM:
             index = api[f"default_{kind}_device"]
+            if MAC and index >= 0 and virtual_mic.is_cable(sd.query_devices(index)["name"]):
+                index = next((i for i, _ in _devices(kind)), -1)
             return index if index >= 0 else None
     return None
 
@@ -235,6 +247,9 @@ class Interpreter:
         cable = virtual_mic.find_cable()
         if cable is None:
             self.status("no_cable", "")
+            return
+        if MAC and not await asyncio.to_thread(virtual_mic.microphone_allowed):
+            self.status("mic_permission", "")
             return
         if cable.hidden:
             error = virtual_mic.show()
@@ -365,7 +380,11 @@ class Listener(Interpreter):
         speaker = self.speaker if self.speaker is not None else _default("output")
         with sd.OutputStream(device=speaker, samplerate=CARD_RATE, channels=2, dtype="float32",
                              callback=self._to_card):
-            source.start()
+            try:
+                source.start()
+            except PermissionError:
+                self.status("listen_permission", "")
+                return
             try:
                 await self._stay_connected()
             finally:

@@ -13,10 +13,10 @@ import ctypes
 import time
 import winreg
 from ctypes import POINTER, byref, c_int, c_void_p, c_wchar_p
-from dataclasses import dataclass
 
 import sounddevice as sd
 
+from live_interpreter.cable import Cable
 from live_interpreter.com import ComScope, call, create, ole, release
 
 SONIC = "Sonic Studio Virtual Mixer"
@@ -25,13 +25,6 @@ _DEVICE_NAME = "{b3f8fa53-0004-438e-9003-51a46e139bfc},6"
 _HIDDEN = 0x10000000
 _ROLES = (0, 1, 2)
 _SET_DEFAULT, _SET_VISIBILITY = 13, 14
-
-
-@dataclass(frozen=True)
-class Cable:
-    output: int  # sounddevice index we play into
-    microphone: str  # what the user picks in Teams, Zoom, ...
-    hidden: bool = False  # must be shown while running
 
 
 def find_cable() -> Cable | None:

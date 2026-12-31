@@ -1,6 +1,8 @@
 """Interface text in Turkish and English, and the languages the model speaks."""
 from __future__ import annotations
 
+import sys
+
 # code: (Turkish name, English name)
 LANGUAGES = {
     "tr": ("Türkçe", "Turkish"),
@@ -65,6 +67,9 @@ TEXT = {
         "dropped": "Bağlantı koptu, yeniden bağlanıyor.",
         "audio_error": "Ses aygıtı açılamadı: {}",
         "listen_error": "Bilgisayarın sesi dinlenemedi: {}",
+        "mic_permission": "Mikrofon izni yok. Sistem Ayarları > Gizlilik ve Güvenlik > Mikrofon.",
+        "listen_permission": "Sistem Ayarları > Gizlilik ve Güvenlik > Ekran ve Sistem Sesi Kaydı'nda izin ver, "
+                             "sonra uygulamayı kapatıp aç.",
         "usage": 'Bu dakikanın ücretsiz payı: %{} kullanıldı. <a href="{}">Sınırını gör</a>',
     },
     "en": {
@@ -106,9 +111,22 @@ TEXT = {
         "dropped": "Connection lost, reconnecting.",
         "audio_error": "Could not open the audio device: {}",
         "listen_error": "Could not listen to the computer: {}",
+        "mic_permission": "No microphone access. System Settings > Privacy & Security > Microphone.",
+        "listen_permission": "Allow this app in System Settings > Privacy & Security > "
+                             "Screen & System Audio Recording, then quit and reopen it.",
         "usage": 'Free share of this minute: {}% used. <a href="{}">See your limit</a>',
     },
 }
+
+if sys.platform == "darwin":
+    TEXT["tr"].update({
+        "key_note": "Mac'in Anahtar Zinciri'nde durur, dosyaya yazılmaz.",
+        "default_device": "Mac'in varsayılanı",
+    })
+    TEXT["en"].update({
+        "key_note": "Kept in your Mac's keychain, never written to a file.",
+        "default_device": "Mac default",
+    })
 
 
 def language_name(code: str, ui: str) -> str:

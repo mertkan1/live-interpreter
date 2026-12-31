@@ -1,0 +1,147 @@
+"""The macOS side: virtual cable, permissions, and hearing what the computer plays.
+
+ScreenCaptureKit can leave this app's own sound out, which is the reason to use it: otherwise the
+translated voice would be heard and translated again. Needs macOS 13. macOS files this under
+"Screen & System Audio Recording"; the picture is requested at 2x2 pixels and thrown away.
+"""
+from __future__ import annotations
+
+import threading
+from collections.abc import Callable
+
+import numpy as np
+import objc
+import sounddevice as sd
+
+from live_interpreter.cable import Cable
+
+# Both are one device with an input and an output side, so both sides carry the same name.
+CABLES = ("VB-Cable", "BlackHole")
+
+
+def is_cable(name: str) -> bool:
+    return any(k.lower() in name.lower() for k in CABLES)
+
+
+def find_cable() -> Cable | None:
+    found = [Cable(i, d["name"]) for i, d in enumerate(sd.query_devices())
+             if d["max_output_channels"] > 0 and is_cable(d["name"])]
+    return min(found, key=lambda c: "vb-cable" not in c.microphone.lower(), default=None)
+
+
+def show() -> str | None:
+    return None  # nothing is hidden on a Mac
+
+
+def hide() -> None:
+    pass
+
+
+def microphone_allowed() -> bool:
+    """Ask once. A refused microphone does not fail on a Mac, it only delivers silence."""
+    import AVFoundation as av
+
+    state = av.AVCaptureDevice.authorizationStatusForMediaType_(av.AVMediaTypeAudio)
+    if state == av.AVAuthorizationStatusNotDetermined:
+        answered, answer = threading.Event(), []
+        av.AVCaptureDevice.requestAccessForMediaType_completionHandler_(
+            av.AVMediaTypeAudio, lambda ok: (answer.append(ok), answered.set()))
+        answered.wait(60)
+        return bool(answer and answer[0])
+    return state == av.AVAuthorizationStatusAuthorized
+
+
+def _wait(start, what: str):
+    """Run a call that answers through a completion handler, and return its answer."""
+    done, answer = threading.Event(), []
+
+    def handler(*args):
+        answer.extend(args)
+        done.set()
+
+    start(handler)
+    if not done.wait(10):
+        raise OSError(f"{what}: macOS did not answer")
+    if answer[-1] is not None:  # the last argument is always the error
+        raise OSError(f"{what}: {answer[-1].localizedDescription()}")
+    return answer[0]
+
+
+_output_class = None
+
+
+def _make_output(on_bytes, on_error):
+    """The Objective-C object that receives the sound. Its class may be registered only once."""
+    global _output_class
+    if _output_class is None:
+        import CoreMedia
+        import ScreenCaptureKit as sck
+        from Foundation import NSObject
+
+        class LiveInterpreterOutput(
+            NSObject, protocols=[objc.protocolNamed("SCStreamOutput"), objc.protocolNamed("SCStreamDelegate")]
+        ):
+            def stream_didOutputSampleBuffer_ofType_(self, stream, sample, kind):
+                if kind != sck.SCStreamOutputTypeAudio:
+                    return
+                block = CoreMedia.CMSampleBufferGetDataBuffer(sample)
+                if block is None:
+                    return
+                size = CoreMedia.CMBlockBufferGetDataLength(block)
+                error, data = CoreMedia.CMBlockBufferCopyDataBytes(block, 0, size, None)
+                if error == 0:
+                    self.on_bytes(bytes(data))
+
+            def stream_didStopWithError_(self, stream, error):
+                self.on_error(str(error.localizedDescription()))
+
+        _output_class = LiveInterpreterOutput
+    output = _output_class.alloc().init()
+    output.on_bytes, output.on_error = on_bytes, on_error
+    return output
+
+
+class SystemAudio:
+    def __init__(self, rate: int, block: int, on_audio: Callable[[np.ndarray], None], on_error: Callable[[str], None]) -> None:
+        self.rate, self.block, self.on_audio, self.on_error = rate, block, on_audio, on_error
+        self._pending = bytearray()
+        self._stream = self._output = None
+
+    def start(self) -> None:
+        """Raises PermissionError when macOS does not let us listen."""
+        import Quartz
+        import ScreenCaptureKit as sck
+
+        if not Quartz.CGPreflightScreenCaptureAccess() and not Quartz.CGRequestScreenCaptureAccess():
+            raise PermissionError
+        content = _wait(sck.SCShareableContent.getShareableContentWithCompletionHandler_, "Screen list")
+        if not content.displays():
+            raise OSError("no display")
+        everything = sck.SCContentFilter.alloc().initWithDisplay_excludingWindows_(content.displays()[0], [])
+        config = sck.SCStreamConfiguration.alloc().init()
+        config.setCapturesAudio_(True)
+        config.setExcludesCurrentProcessAudio_(True)
+        config.setSampleRate_(self.rate)
+        config.setChannelCount_(1)
+        config.setWidth_(2)
+        config.setHeight_(2)
+        self._output = _make_output(self._received, self.on_error)
+        self._stream = sck.SCStream.alloc().initWithFilter_configuration_delegate_(everything, config, self._output)
+        added, error = self._stream.addStreamOutput_type_sampleHandlerQueue_error_(
+            self._output, sck.SCStreamOutputTypeAudio, None, None)
+        if not added:
+            raise OSError(f"System audio: {error.localizedDescription()}")
+        _wait(self._stream.startCaptureWithCompletionHandler_, "System audio")
+
+    def stop(self) -> None:
+        if self._stream is not None:
+            self._stream.stopCaptureWithCompletionHandler_(lambda error: None)
+            self._stream = None
+
+    def _received(self, data: bytes) -> None:  # 32-bit float, mono, at the rate we asked for
+        self._pending += data
+        size = self.block * 4
+        while len(self._pending) >= size:
+            audio = np.frombuffer(bytes(self._pending[:size]), "<f4").copy()
+            del self._pending[:size]
+            self.on_audio(audio)
